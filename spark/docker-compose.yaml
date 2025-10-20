@@ -1,0 +1,47 @@
+services:
+  spark:
+    # This is a standalone deployment mode for Apache Spark
+    build: .
+    container_name: spark
+    networks:
+      - airflow-spark-minio
+    environment:
+      - SPARK_MODE=master
+    env_file:
+      - .env
+    ports:
+      - "8081:8080"
+      - "7077:7077"
+    command: bin/spark-class org.apache.spark.deploy.master.Master
+  spark-worker:
+    # This is a worker node for the standalone Spark cluster
+    build: .
+    container_name: spark-worker
+    networks:
+      - airflow-spark-minio
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark:7077
+    env_file:
+      - .env
+    depends_on:
+      - spark
+
+  spark-worker-2:
+    # This is a worker node for the standalone Spark cluster
+    build: .
+    container_name: spark-worker-2
+    networks:
+      - airflow-spark-minio
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark:7077
+    env_file:
+      - .env
+    depends_on:
+      - spark
+
+networks:
+  airflow-spark-minio:
+    external:
+     True
