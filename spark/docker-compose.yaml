@@ -1,4 +1,3 @@
-version: '3'
 services:
   spark:
     # This is a standalone deployment mode for Apache Spark
