@@ -67,6 +67,7 @@ services:
   airflow-scheduler:
     <<: *airflow-common
     command: scheduler
+    container_name: airflow-scheduler
     networks:
       - airflow-spark-minio
       - airflow-internal

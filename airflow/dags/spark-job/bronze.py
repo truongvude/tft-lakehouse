@@ -2,6 +2,7 @@ import argparse
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.types import DateType
+from spark_utils import get_spark
 
 def main(spark, params):
     ingest_date = params.ingest_date
@@ -22,9 +23,7 @@ if __name__ == "__main__":
     parser.add_argument("--input_path", required=True, help="Path of raw dataset")
 
     args = parser.parse_args()
-    spark = SparkSession.builder \
-        .appName("bronze_phase") \
-        .getOrCreate()
+    spark = get_spark()
     
     spark.sparkContext.setLogLevel("ERROR")
     

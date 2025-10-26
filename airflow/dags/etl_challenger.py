@@ -5,33 +5,17 @@ from airflow import DAG
 from airflow.sdk import task
 from utils.extract_data import get_list_challenger, get_all_match, get_all_match_info
 from airflow.providers.apache.spark.operators.spark_submit import SparkSubmitOperator
-from utils.airflow_utils import get_yesterday_date, get_headers
+from utils.airflow_utils import get_yesterday_date, get_headers, get_jars
 
 BUCKET_NAME = "s3://lakehouse"
 RANK = "master"
 QUEUE = "RANKED_TFT"
 AIRFLOW_HOME = os.getenv("AIRFLOW_HOME", "/opt/airflow")
 OUTPUT_PATH_RAW = os.path.join(AIRFLOW_HOME, f"data/raw/")
-HEADERS_BASE = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
-    "Accept-Language": "en-US,en;q=0.9,vi;q=0.8,en-GB;q=0.7",
-    "Accept-Charset": "application/x-www-form-urlencoded; charset=UTF-8",
-    "Origin": "https://developer.riotgames.com"
-}
-
-spark_conf = {
-    "spark.driver.memory": "3g",
-    "spark.executor.memory": "7g",
-    "spark.hadoop.fs.s3a.access.key": "iamadmin",
-    "spark.hadoop.fs.s3a.secret.key": "iampassword",
-    "spark.hadoop.fs.s3a.endpoint": "http://minio:9000",
-    "spark.hadoop.fs.s3a.endpoint.region": "us-east-1",
-    "spark.hadoop.fs.s3a.path.style.access": "true"
-}
-
-spark_jar = f"{AIRFLOW_HOME}/jars/hadoop-aws-3.3.4.jar,{AIRFLOW_HOME}/jars/aws-java-sdk-bundle-1.12.262.jar"
 
 logger = logging.getLogger(__name__)
+spark_jar = get_jars(AIRFLOW_HOME)
+
 
 dag = DAG(dag_id = "ETL_master_league_stg",
           start_date=datetime(2025, 9, 1),
@@ -106,15 +90,30 @@ with dag:
         return f"aws s3 sync {path[0]} {s3_path} --endpoint-url http://minio:9000"
     
     spark_submit_bronze = SparkSubmitOperator(
-        task_id = "spark_submit_bronze_task",
+        task_id="spark_submit_bronze_task",
         application = f"{AIRFLOW_HOME}/dags/spark-job/bronze.py",
-        conf=spark_conf,
+        py_files=f"{AIRFLOW_HOME}/dags/spark-job/utils/spark_utils.py",
         conn_id="spark-default",
         jars=spark_jar,
         application_args=[
             "--ingest_date", "{{ (logical_date - macros.timedelta(days=1)).strftime('%Y-%m-%d') }}",
             "--rank", RANK,
             "--input_path", f"s3a://lakehouse/raw/{{{{ (logical_date - macros.timedelta(days=1)).strftime('%Y-%m-%d') }}}}/{QUEUE.lower()}/{RANK}/match_info"                                    
+        ],
+        deploy_mode="client"
+    )
+
+    spark_submit_silver = SparkSubmitOperator(
+        task_id="spark_submit_silver_task",
+        application=f"{AIRFLOW_HOME}/dags/spark-job/silver.py",
+        py_files=f"{AIRFLOW_HOME}/dags/spark-job/utils/spark_utils.py",
+        conn_id="spark-default",
+        jars=spark_jar,
+        application_args=[
+            "--ingest_date", "{{ (logical_date - macros.timedelta(days=1)).strftime('%Y-%m-%d') }}",
+            "--rank", RANK,
+            "--branch", "staging",
+            "--schema", "silver"
         ],
         deploy_mode="client"
     )
@@ -139,5 +138,5 @@ with dag:
         ])
     list_match_region = get_all_match_task.expand(list_player_region=list_player_per_server)
     path = get_all_match_info_task.expand(list_match_region=list_match_region)
-    sync_file_to_s3(path) >> spark_submit_bronze
+    sync_file_to_s3(path) >> spark_submit_bronze >> spark_submit_silver
     
