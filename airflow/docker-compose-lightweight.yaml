@@ -68,8 +68,8 @@ services:
     <<: *airflow-common
     command: scheduler
     networks:
-      - airflow-internal
       - airflow-spark-minio
+      - airflow-internal
     env_file:
       - .env
     healthcheck:

@@ -1,9 +1,47 @@
-services: 
+x-nessie-common:
+  &nessie-common
+  image: quay.io/projectnessie/nessie:latest
+  environment:
+    &nessie-common-env
+    NESSIE_UID: 10000
+    NESSIE_VERSION_STORE_TYPE: ROCKSDB
+    NESSIE_VERSION_STORE_PERSIST_ROCKS_DATABASE_PATH: /home/nessie/data
+  volumes:
+    - ./nessie-data:/home/nessie/data
+
+services:
+  nessie-init:
+    <<: *nessie-common
+    entrypoint: /bin/bash
+    user: root
+    environment:
+      <<: *nessie-common-env
+    command:
+      - -c
+      - |
+        if [[ -z "$${NESSIE_UID}" ]]; then
+          export NESSIE_UID=$$(id -u)
+        fi
+        echo "$${NESSIE_UID}"
+        chown -R "$${NESSIE_UID}":0 "$${NESSIE_VERSION_STORE_PERSIST_ROCKS_DATABASE_PATH}"    
+
+  nessie-catalog:
+    <<: *nessie-common
+    container_name: nessie-catalog
+    environment:
+      <<: *nessie-common-env
+    ports:
+      - "19120:19120"
+    depends_on:
+      - nessie-init 
+    networks:
+      - airflow-spark-minio
+
   minio:
     image: minio/minio
     container_name: minio
     networks:
-      - minio-mc
+      - minio-internal
       - airflow-spark-minio
     environment:
       - MINIO_ROOT_USER=minio
@@ -27,7 +65,7 @@ services:
     image: minio/mc
     container_name: mc
     networks:
-      - minio-mc
+      - minio-internal
     environment:
       - AWS_ACCESS_KEY_ID=minio
       - AWS_SECRET_ACCESS_KEY=minio123
@@ -36,13 +74,9 @@ services:
       - ./init-bucket.sh:/init-bucket.sh
     entrypoint: sh ./init-bucket.sh
 
-volumes:
-  nessie-data:
-    name: nessie-data
-
 networks:
-  minio-mc:
-    name: minio-mc
+  minio-internal:
+    name: minio-internal
   airflow-spark-minio:  
     external: 
       True
