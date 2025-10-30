@@ -1,7 +1,7 @@
 import argparse
 from pyspark.sql import functions as F
 from pyspark.sql.types import IntegerType
-from spark_utils import *
+from spark_utils import match_info_schema, get_spark, create_branch, create_schema, create_or_merge_table
 
 def main(spark, params):
     ingest_date = params.ingest_date
@@ -16,10 +16,10 @@ def main(spark, params):
     create_branch(spark, "nessie", branch)
     spark.sql(f"USE REFERENCE {branch};")
 
-    match_info = spark.read.parquet(f"s3a://lakehouse/bronze/ingest_date={ingest_date}/rank={rank}/match_info/")
+    match_info = spark.read.schema(match_info_schema).parquet(f"s3a://lakehouse/bronze/ingest_date={ingest_date}/rank={rank}/match_info/")
 
     match_metadata_table = match_info.select("info.*", "metadata.*", "ingest_date", "rank") \
-    .filter(F.col("queueId") == 1100) \
+    .filter(F.col("queue_id") == 1100) \
     .select(F.col("match_id"),
             F.col("ingest_date"),
             F.col("rank"),
@@ -46,17 +46,26 @@ def main(spark, params):
     .select(F.col("match_id"),
             F.col("ingest_date"),
             F.col("ingame"),
-            F.col("gold_left"),
-            F.col("last_round"),
             F.col("level"),
             F.col("placement"),
-            F.col("players_eliminated"),
             F.round(F.col("time_eliminated")).cast(IntegerType()).alias("time_eliminated"),
             F.col("total_damage_to_players"))
     create_or_merge_table(spark, 
                           participant_table, 
                           schema, 
                           "participant", 
+                          on_cols=["ingest_date", "match_id", "ingame"], 
+                          partition_cols=["ingest_date"])
+    
+    companion_table = participant \
+    .select(F.col("match_id"),
+            F.col("ingest_date"),
+            F.col("ingame"),
+            F.col("companion.*"))
+    create_or_merge_table(spark, 
+                          companion_table, 
+                          schema, 
+                          "companion", 
                           on_cols=["ingest_date", "match_id", "ingame"], 
                           partition_cols=["ingest_date"])
 
