@@ -1,6 +1,7 @@
 import os
 from pyspark.sql import SparkSession
 from pyspark.sql.types import *
+from pyspark.sql import functions as F
 
 match_info_schema = StructType([
     StructField('info', StructType([
@@ -83,3 +84,47 @@ def create_or_merge_table(spark, df, schema, table, on_cols, partition_cols=None
                 """)
     return f"Sucessfully created/merge table {table_location}"
 
+def map_url(path_col):
+    prefix = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/"
+    return F.concat(F.lit(prefix), F.lower(F.regexp_replace(path_col, "/lol-game-data/assets/", "")))
+
+def upsert_dim(spark, df, schema, table, natural_key, hash_cols):
+    on_clause = " AND ".join([f"s.{col} = d.{col}" for col in natural_key])
+    condition = " AND ".join([f"d.{col} IS NULL" for col in natural_key])
+    hash_key = ",".join([f"s.{col}" for col in natural_key])
+    hash_value = ",".join([f"s.{col}" for col in hash_cols])
+    table_location = f"{schema}.dim_{table}"
+    df.createOrReplaceTempView(f"staging_{table}")
+    spark.sql(f"""
+    MERGE INTO 
+        {table_location} d
+    USING 
+        staging_{table} s
+    ON 
+        {on_clause} AND d.is_current = true
+    WHEN MATCHED AND 
+        d.hash_value <> md5(concat_ws('|', {hash_value}))
+    THEN UPDATE SET
+        d.is_current = false,
+        d.end_date = CURRENT_DATE()
+    """)
+    
+    spark.sql(f"""
+    INSERT INTO 
+        {table_location}
+    SELECT 
+        md5(concat_ws('|', {hash_key}, CURRENT_DATE())) AS {table}_key,
+        s.*,
+        CURRENT_DATE(),
+        DATE '9999-12-31',
+        true,
+        md5(concat_ws('|', {hash_value})) AS hash_value
+    FROM 
+        staging_{table} s
+    LEFT JOIN 
+        {table_location} d
+    ON {on_clause} AND d.is_current = true
+    WHERE 
+        ({condition}) OR d.hash_value <> md5(concat_ws('|', {hash_value}));
+        """)
+    print(f"Successfully upsert table {table_location}!")
