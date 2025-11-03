@@ -36,6 +36,7 @@ services:
       - nessie-init 
     networks:
       - airflow-spark-minio
+      - minio-trino
 
   minio:
     image: minio/minio
@@ -43,6 +44,7 @@ services:
     networks:
       - minio-internal
       - airflow-spark-minio
+      - minio-trino
     environment:
       - MINIO_ROOT_USER=minio
       - MINIO_ROOT_PASSWORD=minio123
@@ -77,6 +79,9 @@ services:
 networks:
   minio-internal:
     name: minio-internal
+  minio-trino:
+    external:
+      True
   airflow-spark-minio:  
     external: 
       True
