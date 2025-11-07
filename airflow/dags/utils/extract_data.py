@@ -6,6 +6,22 @@ from .common import save_to_json
 
 logger = logging.getLogger(__name__)
 
+def get_raw_dim(name, path):
+    url = f"https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/vi_vn/v1/{name}.json"
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        save_to_json(data, os.path.join(path, f"{name}.json"))
+        logger.info(f"Saved file to {path}")
+        return response.status_code
+    except requests.RequestException as e:
+        logger.error(f"Failed to fetch API from {url}: {e}")
+        raise RuntimeError(f"API request failed: {e}")
+    except ValueError as e:
+        logger.error(f"Invalid API response from {url}: {e}")
+        raise RuntimeError(f"Invalid API response: {e}")
+    
 def get_list_challenger(path, server, rank, queue, headers):
     list_player = []
     url = f"https://{server}.api.riotgames.com/tft/league/v1/{rank}?queue={queue}"

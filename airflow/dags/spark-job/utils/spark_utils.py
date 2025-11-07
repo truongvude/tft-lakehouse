@@ -3,41 +3,6 @@ from pyspark.sql import SparkSession
 from pyspark.sql.types import *
 from pyspark.sql import functions as F
 
-match_info_schema = StructType([
-    StructField('info', StructType([
-        StructField('gameCreation', LongType(), True), 
-        StructField('game_length', DoubleType(), True), 
-        StructField('game_version', StringType(), True), 
-        StructField('participants', ArrayType(StructType([
-            StructField('companion', StructType([
-                StructField('content_ID', StringType(), True), 
-                StructField('item_ID', LongType(), True), 
-                StructField('skin_ID', LongType(), True), 
-                StructField('species', StringType(), True)]), True), 
-            StructField('level', LongType(), True), 
-            StructField('placement', LongType(), True), 
-            StructField('riotIdGameName', StringType(), True), 
-            StructField('riotIdTagline', StringType(), True), 
-            StructField('time_eliminated', DoubleType(), True), 
-            StructField('total_damage_to_players', LongType(), True), 
-            StructField('traits', ArrayType(StructType([
-                StructField('name', StringType(), True), 
-                StructField('num_units', LongType(), True), 
-                StructField('style', LongType(), True), 
-                StructField('tier_current', LongType(), True), 
-                StructField('tier_total', LongType(), True)]), True), True), 
-            StructField('units', ArrayType(StructType([
-                StructField('character_id', StringType(), True), 
-                StructField('itemNames', ArrayType(StringType(), True), True), 
-                StructField('tier', LongType(), True)]), True), True), 
-            StructField('win', BooleanType(), True)]), True), True), 
-        StructField('queue_id', LongType(), True), 
-        StructField('tft_set_number', LongType(), True)]), True), 
-    StructField('metadata', StructType([
-        StructField('match_id', StringType(), True)]), True), 
-    StructField('ingest_date', DateType(), True), 
-    StructField('rank', StringType(), True)])
-
 def get_spark():
     spark = SparkSession.builder \
         .config("spark.driver.bindAddress", os.getenv("SPARK_DRIVER_BIND_ADDRESS")) \
@@ -58,37 +23,23 @@ def get_spark():
     return spark
 
 
-def create_branch(spark, catalog, name):
-    spark.sql(f"CREATE BRANCH IF NOT EXISTS {name} IN {catalog} FROM main;")
-    return f"Sucessfully created branch {name} in {catalog}"
-
-def create_schema(spark, schema_name):
-    spark.sql(f"CREATE SCHEMA IF NOT EXISTS {schema_name};")
-
-
-def create_or_merge_table(spark, df, schema, table, on_cols, partition_cols=None):
+def merge_table(spark, df, schema, table, on_cols):
     table_location = f"{schema}.{table}"
-    if not spark.catalog.tableExists(table_location): 
-        if partition_cols:
-            df.writeTo(table_location).partitionedBy(*partition_cols).createOrReplace()
-        else:
-            df.writeTo(table_location).createOrReplace()
-    else:
-        on_clause = " AND ".join([f"t.{col} = s.{col}" for col in on_cols])
-        df.createOrReplaceTempView(f"temp_{table}") 
-        spark.sql(f"""
-                MERGE INTO {table_location} s 
-                USING temp_{table} t 
-                ON {on_clause}
-                WHEN NOT MATCHED THEN INSERT *;
-                """)
+    on_clause = " AND ".join([f"t.{col} = s.{col}" for col in on_cols])
+    df.createOrReplaceTempView(f"temp_{table}") 
+    spark.sql(f"""
+            MERGE INTO {table_location} s 
+            USING temp_{table} t 
+            ON {on_clause}
+            WHEN NOT MATCHED THEN INSERT *;
+            """)
     return f"Sucessfully created/merge table {table_location}"
 
 def map_url(path_col):
     prefix = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/"
     return F.concat(F.lit(prefix), F.lower(F.regexp_replace(path_col, "/lol-game-data/assets/", "")))
 
-def upsert_dim(spark, df, schema, table, natural_key, hash_cols):
+def upsert_dim(spark, df, schema, table, natural_key, hash_cols, current_date):
     on_clause = " AND ".join([f"s.{col} = d.{col}" for col in natural_key])
     condition = " AND ".join([f"d.{col} IS NULL" for col in natural_key])
     hash_key = ",".join([f"s.{col}" for col in natural_key])
@@ -106,16 +57,16 @@ def upsert_dim(spark, df, schema, table, natural_key, hash_cols):
         d.hash_value <> md5(concat_ws('|', {hash_value}))
     THEN UPDATE SET
         d.is_current = false,
-        d.end_date = CURRENT_DATE()
+        d.end_date = date_sub(DATE '{current_date}', 1)
     """)
     
     spark.sql(f"""
     INSERT INTO 
         {table_location}
     SELECT 
-        md5(concat_ws('|', {hash_key}, CURRENT_DATE())) AS {table}_key,
+        md5(concat_ws('|', {hash_key}, {current_date})) AS {table}_key,
         s.*,
-        CURRENT_DATE(),
+        DATE '{current_date}',
         DATE '9999-12-31',
         true,
         md5(concat_ws('|', {hash_value})) AS hash_value
