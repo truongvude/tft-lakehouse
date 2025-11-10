@@ -1,4 +1,3 @@
-import json
 import os
 import logging
 from datetime import datetime
@@ -171,6 +170,31 @@ with dag:
         deploy_mode="client",
     )
 
+    spark_submit_gold_dim = SparkSubmitOperator.partial(task_id="spark_submit_gold_dim_task",
+                                                          pool="spark_pool",
+                                                          conn_id='spark_default',
+                                                          jars=spark_jar,
+                                                          py_files=f"{AIRFLOW_HOME}/dags/spark-job/utils.zip",
+                                                          deploy_mode="client").expand(application=[os.path.join(SPARK_JOB_FOLDER, "gold_dim_champion.py"),
+                                                                                                    os.path.join(SPARK_JOB_FOLDER, "gold_dim_companion.py"),
+                                                                                                    os.path.join(SPARK_JOB_FOLDER, "gold_dim_item.py"),
+                                                                                                    os.path.join(SPARK_JOB_FOLDER, "gold_dim_trait.py"),
+                                                                                                    os.path.join(SPARK_JOB_FOLDER, "gold_dim_match.py")])
+
+    spark_submit_gold_fact = SparkSubmitOperator.partial(task_id="spark_submit_gold_fact_task",
+                                                          pool="spark_pool",
+                                                          conn_id='spark_default',
+                                                          jars=spark_jar,
+                                                          py_files=f"{AIRFLOW_HOME}/dags/spark-job/utils.zip",
+                                                          deploy_mode="client",
+                                                          application_args=["--ingest_date", 
+                                                                            "{{ (logical_date - macros.timedelta(days=1)).strftime('%Y-%m-%d') }}"]) \
+                                                                                .expand(application=[os.path.join(SPARK_JOB_FOLDER, "gold_fact_companions_players.py"),
+                                                                                                    os.path.join(SPARK_JOB_FOLDER, "gold_fact_participants_matches.py"),
+                                                                                                    os.path.join(SPARK_JOB_FOLDER, "gold_fact_traits_players.py"),
+                                                                                                    os.path.join(SPARK_JOB_FOLDER, "gold_fact_units_items.py"),
+                                                                                                    os.path.join(SPARK_JOB_FOLDER, "gold_fact_units.py")])
+
     get_dim_task.expand(name=list_assets)
 
     list_player_per_server = get_list_challenger_task.expand_kwargs(
@@ -200,4 +224,6 @@ with dag:
         >> spark_submit_bronze_matches_info 
         >> spark_submit_silver_dim 
         >> spark_submit_silver 
+        >> spark_submit_gold_dim
+        >> spark_submit_gold_fact
     )
