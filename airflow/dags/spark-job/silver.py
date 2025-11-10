@@ -23,9 +23,7 @@ def main(spark, params):
                                                 F.from_unixtime(
                                                         F.col("gameCreation") / 1000)).alias("game_creation"),
                                                 F.round(F.col("game_length")).cast(LongType()).alias("game_length"),
-                                                F.concat(
-                                                F.regexp_extract(F.col("game_version"), r"\d+\.\d+", 0), 
-                                                                        F.lit(".1")).alias("game_version"),
+                                                F.regexp_extract(F.col("game_version"), r"\d+\.\d+", 0).alias("game_version"),
                                                 F.col("queue_id"),
                                                 F.col("tft_set_number"),
                                                 F.col("region"))
@@ -122,12 +120,12 @@ def main(spark, params):
                 F.col("match_id"),
                 F.col("ingest_date"),
                 F.col("name").alias("champion_id"),
-                F.explode("itemNames").alias("name"))
+                F.explode("itemNames").alias("item_id"))
     merge_table(spark, 
                 unit_item_table, 
                 schema, 
                 "unit_items", 
-                on_cols=["ingest_date", "match_id", "player_ingame", "champion_id", "name"])
+                on_cols=["ingest_date", "match_id", "player_ingame", "champion_id", "item_id"])
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Spark job to execute silver phase")

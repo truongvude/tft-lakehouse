@@ -34,6 +34,7 @@ def main(spark, params):
     df_traits_table = df_traits_transformed \
     .select(F.col("trait_id").alias("id"),
             F.col("name"),
+            F.col("display_name").alias("origin_name"),
             F.col("style_name"),
             F.col("set"),
             F.col("conditional_trait_set.min_units"),
@@ -47,7 +48,7 @@ def main(spark, params):
                schema, 
                "trait", 
                ["id", "min_units"], 
-               ["name", "style_name", "set", "max_units", "img_url"],
+               ["name", "origin_name", "style_name", "set", "max_units", "img_url"],
                current_date)
 
 if __name__ == "__main__":

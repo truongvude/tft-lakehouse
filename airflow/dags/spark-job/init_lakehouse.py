@@ -20,6 +20,12 @@ def init_lakehouse(spark):
     create_silver_player_units(spark)
     create_silver_unit_items(spark)
 
+    create_gold_fact_participants_matches(spark)
+    create_gold_fact_traits_players(spark)
+    create_gold_fact_companions_players(spark)
+    create_gold_fact_units_items(spark)
+    create_gold_fact_units(spark)
+
 if __name__ == "__main__":
     spark = get_spark()
     init_lakehouse(spark)

@@ -46,6 +46,7 @@ def create_trait(spark):
         trait_key STRING,
         id STRING,
         name STRING,
+        origin_name STRING,
         style_name STRING,
         set STRING,
         min_units BIGINT,
@@ -81,7 +82,7 @@ def create_silver_unit_items(spark):
         ingest_date DATE,
         player_ingame STRING,
         champion_id STRING,
-        name STRING
+        item_id STRING
         )
         USING ICEBERG
         PARTITIONED BY (ingest_date);
@@ -170,3 +171,78 @@ def create_silver_player_companion(spark):
         PARTITIONED BY (ingest_date);
         """)
     print(f"Created table silver.player_companion")
+
+
+def create_gold_fact_participants_matches(spark):
+    spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS gold.fact_participants_matches (
+        match_id STRING,
+        player_ingame STRING,
+        level BIGINT,
+        placement BIGINT,
+        time_eliminated BIGINT,
+        total_damage_to_players BIGINT,
+        ingest_date DATE
+        )
+        USING ICEBERG
+        PARTITIONED BY (ingest_date);
+        """)
+    print(f"Created table gold.fact_participants_matches")
+
+def create_gold_fact_companions_players(spark):
+    spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS gold.fact_companions_players (
+        companion_key STRING,
+        match_id STRING,
+        player_ingame STRING,
+        ingest_date DATE
+        )
+        USING ICEBERG
+        PARTITIONED BY (ingest_date);
+        """)
+    print(f"Created table gold.fact_companions_players")
+
+
+def create_gold_fact_traits_players(spark):
+    spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS gold.fact_traits_players (
+        trait_key STRING,
+        match_id STRING,
+        player_ingame STRING,
+        num_units BIGINT,
+        ingest_date DATE
+        )
+        USING ICEBERG
+        PARTITIONED BY (ingest_date);
+        """)
+    print(f"Created table gold.fact_traits_players")
+
+
+def create_gold_fact_units(spark):
+    spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS gold.fact_units (
+        champion_key STRING,
+        match_id STRING,
+        player_ingame STRING,
+        tier BIGINT,
+        ingest_date DATE
+        )
+        USING ICEBERG
+        PARTITIONED BY (ingest_date);
+        """)
+    print(f"Created table gold.fact_units")
+
+
+def create_gold_fact_units_items(spark):
+    spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS gold.fact_units_items (
+        item_key STRING,
+        match_id STRING,
+        player_ingame STRING,
+        champion_key STRING,
+        ingest_date DATE
+        )
+        USING ICEBERG
+        PARTITIONED BY (ingest_date);
+        """)
+    print(f"Created table gold.fact_units_items")

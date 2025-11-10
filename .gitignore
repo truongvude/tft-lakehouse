@@ -7,3 +7,4 @@ plugins
 data
 locals3-data
 nessie-data
+metabase-data
