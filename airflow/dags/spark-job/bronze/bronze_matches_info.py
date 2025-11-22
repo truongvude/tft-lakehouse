@@ -2,18 +2,20 @@ import argparse
 from pyspark.sql import functions as F
 from pyspark.sql.types import DateType
 from utils.spark_utils import get_spark
+from utils.schema import raw_schema
 
 def main(spark, params):
     ingest_date = params.ingest_date
     rank = params.rank
     input_path = params.input_path
 
+    BUCKET_URL = "s3a://lakehouse"
 
-    df = spark.read.json(input_path, multiLine=True)
+    df = spark.read.schema(raw_schema).json(input_path, multiLine=True)
     df = df.withColumn("ingest_date", F.lit(ingest_date).cast(DateType())) \
         .withColumn("rank", F.lit(rank))
 
-    df.coalesce(1).write.mode("overwrite").parquet(f"s3a://lakehouse/bronze/ingest_date={ingest_date}/rank={rank}/match_info/")
+    df.coalesce(1).write.mode("overwrite").parquet(f"{BUCKET_URL}/bronze/ingest_date={ingest_date}/rank={rank}/match_info/")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Spark job to execute bronze phase")

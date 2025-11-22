@@ -9,12 +9,14 @@ def main(spark, params):
     ingest_date = params.ingest_date
     input_path = params.input_path
     list_assets = string_assets.split(",")
+    
+    BUCKET_URL = "s3a://lakehouse"
 
     for name in list_assets:
         full_path = os.path.join(input_path, f"{name}.json")
         df = spark.read.json(full_path, multiLine=True)
         df = df.withColumn("ingest_date", F.lit(ingest_date).cast(DateType()))
-        df.coalesce(1).write.mode("overwrite").parquet(f"s3a://lakehouse/bronze/ingest_date={ingest_date}/dim_{name}/")
+        df.coalesce(1).write.mode("overwrite").parquet(f"{BUCKET_URL}/bronze/ingest_date={ingest_date}/dim_{name}/")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Spark job to execute bronze phase")

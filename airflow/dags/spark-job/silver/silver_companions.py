@@ -3,10 +3,12 @@ from pyspark.sql import functions as F
 from utils.spark_utils import map_url, upsert_dim, get_spark
 from utils.schema import dim_companion_schema
 
+BUCKET_URL = "s3a://lakehouse"
+
 def main(spark, params):
     schema = params.schema
     current_date = params.current_date
-    df_companions = spark.read.schema(dim_companion_schema).parquet(f"s3a://lakehouse/bronze/ingest_date={current_date}/dim_companions/")
+    df_companions = spark.read.schema(dim_companion_schema).parquet(f"{BUCKET_URL}/bronze/ingest_date={current_date}/dim_companions/")
 
     df_companions_transformed = df_companions \
         .drop_duplicates(subset=["itemId"]) \
