@@ -4,15 +4,19 @@ from pyspark.sql.types import LongType
 from utils.spark_utils import get_spark, merge_table
 from utils.schema import match_info_schema
 
+BUCKET_URL = "s3a://lakehouse"
+
 def main(spark, params):
     ingest_date = params.ingest_date
-    rank = params.rank
     schema = params.schema
 
 
-    match_info = spark.read.schema(match_info_schema).parquet(f"s3a://lakehouse/bronze/ingest_date={ingest_date}/rank={rank}/match_info/")
+    match_info = spark.read.schema(match_info_schema).parquet(f"{BUCKET_URL}/bronze/ingest_date={ingest_date}/*/match_info/")
+    match_info_cleaned = match_info \
+        .withColumn("match_id", F.col("metadata.match_id")) \
+        .dropDuplicates(subset=["match_id"])
 
-    match_metadata_table = match_info \
+    match_metadata_table = match_info_cleaned \
         .select("info.*", "metadata.*", "ingest_date", "rank") \
                 .filter(F.col("queue_id") == 1100) \
                         .withColumn("region", F.regexp_extract(F.col("match_id"), r"[A-Z0-9]+", 0)) \
@@ -33,7 +37,7 @@ def main(spark, params):
                 "match_metadata", 
                 on_cols=["ingest_date", "match_id"])
 
-    participant = match_info \
+    participant = match_info_cleaned \
         .select(F.explode("info.participants").alias("participant"),
                 F.col("metadata.match_id").alias("match_id"),
                 F.col("ingest_date")) \
@@ -74,10 +78,11 @@ def main(spark, params):
                 F.explode(F.col("traits")).alias("trait"))
     
     player_traits_table = trait_table_explode \
+        .withColumn("trait_id", F.lower(F.col("trait.name"))) \
         .select(F.col("match_id"), 
                 F.col("ingest_date"), 
                 F.col("player_ingame"), 
-                F.col("trait.name").alias("trait_id"),
+                F.col("trait_id"),
                 F.col("trait.num_units").alias("num_units"),
                 F.col("trait.style").alias("style"),
                 F.col("trait.tier_current").alias("tier_current"),
@@ -97,11 +102,7 @@ def main(spark, params):
                                 F.col("match_id"), 
                                 F.col("ingest_date"), 
                                 F.col("unit.*")) \
-                                        .withColumn("name", 
-                                                    F.concat(
-                                                        F.upper(F.regexp_extract(F.col("character_id"), r"^[^_]+", 0)),
-                                                        F.lit("_"),
-                                                        F.initcap(F.regexp_extract(F.col("character_id"), r"_(.*)$", 1))))
+                                        .withColumn("name", F.lower(F.col("character_id")))
     
     player_units_table = unit \
         .select(F.col("player_ingame"), 
@@ -120,7 +121,8 @@ def main(spark, params):
                 F.col("match_id"),
                 F.col("ingest_date"),
                 F.col("name").alias("champion_id"),
-                F.explode("itemNames").alias("item_id"))
+                F.explode("itemNames").alias("item_id")) \
+        .withColumn("item_id", F.lower(F.col("item_id")))
     merge_table(spark, 
                 unit_item_table, 
                 schema, 
@@ -130,7 +132,6 @@ def main(spark, params):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Spark job to execute silver phase")
     parser.add_argument("--ingest_date", help="Ingest date")
-    parser.add_argument("--rank", required=True, help="Rank of dataset")
     parser.add_argument("--schema", required=True, help="Schema of table")
 
     args = parser.parse_args()

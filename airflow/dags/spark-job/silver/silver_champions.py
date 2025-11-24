@@ -3,10 +3,12 @@ from pyspark.sql import functions as F
 from utils.spark_utils import map_url, upsert_dim, get_spark
 from utils.schema import dim_champion_schema
 
+BUCKET_URL = "s3a://lakehouse"
+
 def main(spark, params):
     schema = params.schema
     current_date = params.current_date
-    df_champions = spark.read.schema(dim_champion_schema).parquet(f"s3a://lakehouse/bronze/ingest_date={current_date}/dim_tftchampions/")
+    df_champions = spark.read.schema(dim_champion_schema).parquet(f"{BUCKET_URL}/bronze/ingest_date={current_date}/dim_tftchampions/")
 
 
     df_champions_record = df_champions \
@@ -22,6 +24,7 @@ def main(spark, params):
     df_champions_transformed = df_champions_exploded \
         .groupby("character_id", "display_name", "rarity", "squareIconPath") \
         .agg(F.collect_list("id").alias("traits")) \
+        .withColumn("character_id", F.lower(F.col("character_id"))) \
         .withColumn("traits", F.array_sort(F.col("traits"))) \
         .withColumn("img_url", map_url(F.col("squareIconPath")))
     

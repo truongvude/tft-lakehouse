@@ -7,12 +7,12 @@ def fact_traits_players(spark, params):
     ingest_date = params.ingest_date
 
     df_trait = spark.read.format("iceberg").load("silver.player_traits").filter(F.col("ingest_date")==f"{ingest_date}")
-    dim_trait = spark.read.format("iceberg").load("gold.dim_trait")
+    dim_trait = spark.read.format("iceberg").load("silver.dim_trait")
 
     full_trait = df_trait.join(dim_trait, 
                                [df_trait.trait_id == dim_trait.id, 
                                 df_trait.num_units >= dim_trait.min_units,
-                                df_trait.num_units < dim_trait.max_units])
+                                df_trait.num_units <= dim_trait.max_units])
     
     fact_trait = full_trait \
         .select(F.col("trait_key"),

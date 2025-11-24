@@ -9,10 +9,6 @@ HEADERS_BASE = {
     "Origin": "https://developer.riotgames.com"
 }
 
-def get_jars(home_dir):
-    spark_jar = f"{home_dir}/jars/hadoop-aws-3.3.4.jar,{home_dir}/jars/aws-java-sdk-bundle-1.12.262.jar,{home_dir}/jars/iceberg-spark-runtime-3.5_2.12-1.10.0.jar,{home_dir}/jars/nessie-spark-extensions-3.5_2.12-0.104.5.jar"
-    return spark_jar
-
 def get_headers():
     return {**HEADERS_BASE, "X-Riot-Token": Variable.get("RIOT_API_KEY")}
 

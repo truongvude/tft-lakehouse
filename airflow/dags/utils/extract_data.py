@@ -30,7 +30,7 @@ def get_list_challenger(path, server, rank, queue, headers):
         response.raise_for_status()
         data = response.json()
     
-        save_to_json(data, os.path.join(path, "player.json"))
+        save_to_json(data, os.path.join(path, f"{server}_{rank}_players.json"))
         logger.info(f"Save file to {path}!")
         for entry in data["entries"]:
             list_player.append(entry["puuid"])
