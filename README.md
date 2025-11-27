@@ -20,7 +20,7 @@ The end-to-end data pipeline includes the following steps:
 - Build dashboards using Metabase: Trino acts as the query engine: the coordinator plans the query, and workers execute it on Iceberg tables stored in MinIO.
 Metabase connects to Trino to visualize the curated data from the Gold layer.
 
-![Data Pipeline Architecture](assets/image.png)
+![Data Pipeline Architecture](assets/architecture.png)
 
 ## Data Source
 The data is extracted from the Riot API in three steps:
@@ -87,70 +87,78 @@ In this project, Metabase connects to Trino as its SQL engine.
 Trino handles all query execution on Iceberg tables, while Metabase provides the user-friendly UI for interactive analysis, reporting, and dashboarding.
 ## Project Structure
 ```
+├── Makefile
+├── README.md
 ├── airflow
-│   ├── config
-│   │   └── airflow.cfg
-│   ├── dags
-│   │   ├── extract_challenger.py
-│   │   ├── extract_grandmaster.py
-│   │   ├── extract_master.py
-│   │   ├── spark-job
-│   │   │   ├── bronze
-│   │   │   │   ├── bronze_assets.py
-│   │   │   │   └── bronze_matches_info.py
-│   │   │   ├── gold
-│   │   │   │   ├── gold_dim_champion.py
-│   │   │   │   ├── gold_dim_companion.py
-│   │   │   │   ├── gold_dim_item.py
-│   │   │   │   ├── gold_dim_match.py
-│   │   │   │   ├── gold_dim_trait.py
-│   │   │   │   ├── gold_fact_companions_players.py
-│   │   │   │   ├── gold_fact_participants_matches.py
-│   │   │   │   ├── gold_fact_traits_players.py
-│   │   │   │   ├── gold_fact_units_items.py
-│   │   │   │   └── gold_fact_units.py
-│   │   │   ├── silver
-│   │   │   │   ├── init_lakehouse.py
-│   │   │   │   ├── silver_champions.py
-│   │   │   │   ├── silver_companions.py
-│   │   │   │   ├── silver_items.py
-│   │   │   │   ├── silver.py
-│   │   │   │   └── silver_traits.py
-│   │   │   ├── utils
-│   │   │   │   ├── ddl.py
-│   │   │   │   ├── __init__.py
-│   │   │   │   ├── schema.py
-│   │   │   │   └── spark_utils.py
-│   │   │   └── utils.zip
-│   │   ├── transform_bronze.py
-│   │   ├── transform_gold.py
-│   │   ├── transform_silver.py
-│   │   └── utils
-│   │       ├── airflow_utils.py
-│   │       ├── common.py
-│   │       ├── extract_data.py
-│   │       └── __init__.py
 │   ├── docker-compose-lightweight.yaml
 │   ├── docker-compose.yaml
 │   ├── Dockerfile
-│   └── requirements.txt
+│   ├── requirements.txt
+│   ├── config
+│   │   └── airflow.cfg
+│   └── dags
+│       ├── extract_challenger.py
+│       ├── extract_grandmaster.py
+│       ├── extract_master.py
+│       ├── transform_bronze.py
+│       ├── transform_gold.py
+│       ├── transform_silver.py
+│       ├── spark-job
+│       │   ├── utils.zip
+│       │   ├── bronze
+│       │   │   ├── bronze_assets.py
+│       │   │   └── bronze_matches_info.py
+│       │   ├── gold
+│       │   │   ├── gold_dim_champion.py
+│       │   │   ├── gold_dim_companion.py
+│       │   │   ├── gold_dim_item.py
+│       │   │   ├── gold_dim_match.py
+│       │   │   ├── gold_dim_trait.py
+│       │   │   ├── gold_fact_companions_players.py
+│       │   │   ├── gold_fact_participants_matches.py
+│       │   │   ├── gold_fact_traits_players.py
+│       │   │   ├── gold_fact_units_items.py
+│       │   │   └── gold_fact_units.py
+│       │   ├── silver
+│       │   │   ├── init_lakehouse.py
+│       │   │   ├── silver_champions.py
+│       │   │   ├── silver_companions.py
+│       │   │   ├── silver_items.py
+│       │   │   ├── silver.py
+│       │   │   └── silver_traits.py
+│       │   └── utils
+│       │       ├── ddl.py
+│       │       ├── __init__.py
+│       │       ├── schema.py
+│       │       └── spark_utils.py
+│       └── utils
+│           ├── airflow_utils.py
+│           ├── common.py
+│           ├── extract_data.py
+│           └── __init__.py
 ├── minio
 │   ├── docker-compose.yaml
 │   └── init-bucket.sh
-├── notebooks
-├── README.md
 ├── spark
 │   ├── docker-compose.yaml
 │   └── Dockerfile
 └── trino
+    ├── docker-compose.yaml
     ├── config
     │   ├── catalog
     │   │   └── iceberg.properties
     │   ├── coordinator
-    │   │   └── config.properties
+    │   │   ├── config.properties
+    │   │   └── jvm.config
     │   └── worker
-    │       └── config.properties
-    └── docker-compose.yaml
+    │       ├── config.properties
+    │       └── jvm.config
+    └── sql
+        ├── champions_stats.sql
+        ├── companions_stats.sql
+        ├── compositions_stats.sql
+        ├── items_stats.sql
+        └── traits_stats.sql
 ```
 ## Preresequite
 - Docker and Docker Compose
@@ -177,16 +185,20 @@ make all
 5. Trino UI: http://localhost:8082
 6. Metabase UI: http://localhost:3000
 ## Orchestration
-Data Pipeline is ostrestrated by Airflow. Make sure create Airflow Variables and Connection before run those DAG:
+The data pipeline is ostrestrated by Airflow. Make sure to create Airflow Variables, Connections and Pools before running the DAGs:
 
 **1. Extract DAG:**
 ![extract_dag](assets/dag_1.png)
+
 **2. Transform to bronze DAG:**
 ![raw_to_bronze_dag](assets/dag_2.png)
+
 **3. Transform to silver DAG:**
 ![bronze_to_silver_dag](assets/dag_3.png)
+
 **4. Transform to gold DAG:**
 ![silver_to_gold_dag](assets/dag_4.png)
+
 ## Query Execution
 ![Trino UI](assets/trino.png)
 ## Dashboard
