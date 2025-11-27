@@ -8,6 +8,7 @@ services:
       - 8082:8080
     volumes:
       - ./config/coordinator/config.properties:/etc/trino/config.properties
+      - ./config/coordinator/jvm.config:/etc/trino/jvm.config
       - ./config/catalog/iceberg.properties:/etc/trino/catalog/iceberg.properties
   
   trino-worker:
@@ -17,6 +18,7 @@ services:
       - minio-trino
     volumes:
       - ./config/worker/config.properties:/etc/trino/config.properties
+      - ./config/worker/jvm.config:/etc/trino/jvm.config
       - ./config/catalog/iceberg.properties:/etc/trino/catalog/iceberg.properties
     depends_on:
       - trino-coordinator
