@@ -12,7 +12,9 @@ def fact_traits_players(spark, params):
     full_trait = df_trait.join(dim_trait, 
                                [df_trait.trait_id == dim_trait.id, 
                                 df_trait.num_units >= dim_trait.min_units,
-                                df_trait.num_units <= dim_trait.max_units])
+                                df_trait.num_units <= dim_trait.max_units,
+                                df_trait.ingest_date >= dim_trait.start_date,
+                                df_trait.ingest_date <= dim_trait.end_date])
     
     fact_trait = full_trait \
         .select(F.col("trait_key"),

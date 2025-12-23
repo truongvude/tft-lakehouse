@@ -78,4 +78,4 @@ def upsert_dim(spark, df, schema, table, natural_key, hash_cols, current_date):
     WHERE 
         ({condition}) OR d.hash_value <> md5(concat_ws('|', {hash_value}));
         """)
-    print(f"Successfully upsert table {table_location}!")
+    return f"Successfully upsert table {table_location}!"
