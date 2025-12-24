@@ -7,11 +7,13 @@ def fact_companions_players(spark, params):
     ingest_date = params.ingest_date
 
     df_companion = spark.read.format("iceberg").load("silver.player_companion").filter(F.col("ingest_date")==f"{ingest_date}")
-    dim_companion = spark.read.format("iceberg").load("gold.dim_companion")
+    dim_companion = spark.read.format("iceberg").load("silver.dim_companion")
 
     full_companion = df_companion \
         .join(dim_companion, 
-              df_companion.companion_id == dim_companion.id)
+              [df_companion.companion_id == dim_companion.id,
+              df_companion.ingest_date >= dim_companion.start_date,
+              df_companion.ingest_date <= dim_companion.end_date])
     
     fact_companion = full_companion \
         .select(F.col("companion_key"),

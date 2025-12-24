@@ -7,14 +7,18 @@ def fact_units_items(spark, params):
     ingest_date = params.ingest_date
 
     df_units_item = spark.read.format("iceberg").load("silver.unit_items").filter(F.col("ingest_date")==f"{ingest_date}")
-    dim_item = spark.read.format("iceberg").load("gold.dim_item")
-    dim_champion = spark.read.format("iceberg").load("gold.dim_champion")
+    dim_item = spark.read.format("iceberg").load("silver.dim_item")
+    dim_champion = spark.read.format("iceberg").load("silver.dim_champion")
 
     full_unit_item = df_units_item \
         .join(dim_item,
-            df_units_item.item_id == dim_item.id) \
+            [df_units_item.item_id == dim_item.id,
+            df_units_item.ingest_date >= dim_item.start_date,
+            df_units_item.ingest_date <= dim_item.end_date]) \
         .join(dim_champion,
-            df_units_item.champion_id == dim_champion.id)
+            [df_units_item.champion_id == dim_champion.id,
+            df_units_item.ingest_date >= dim_champion.start_date,
+            df_units_item.ingest_date <= dim_champion.end_date])
     
     fact_unit_item = full_unit_item \
         .select(F.col("item_key"),
